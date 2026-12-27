@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>10×13 Triple-Decker Cabins — 3D Game</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 1. HOME / LEVELS SCREEN -->
+  <section id="menu-screen" class="menu-screen">
+    <div class="menu-bg-grid" aria-hidden="true"></div>
+
+    <div class="menu-card">
+      <header class="menu-hero">
+        <div class="hero-left">
+          <span class="menu-badge">10×13 TRIPLE-DECKER CABINS</span>
+          <h1>Cabin Mission Select</h1>
+          <p class="menu-subtitle">
+            Explore the 10×13 partitioned cabins, climb manual ladders, manage room doors, and complete all 7 missions.
+          </p>
+        </div>
+
+        <div class="hero-actions">
+          <button id="reset-progress-btn" class="reset-btn" title="Delete saved localStorage data">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+            <span>Reset Progress</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Progress Summary Bar -->
+      <div class="progress-panel">
+        <div class="progress-stats">
+          <span id="progress-text">0 / 7 Levels Completed</span>
+          <span id="unlocked-text" class="unlocked-count">1 / 7 Unlocked</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- 7 Level Cards Rendered Dynamically by levels.js -->
+      <div id="levels-grid" class="levels-grid"></div>
+
+      <footer class="menu-footer">
+        <p id="menu-feedback" class="menu-feedback">Select Level 1 to load the 3D cabin and begin.</p>
+        <div class="controls-strip">
+          <span><strong>WASD / Joystick</strong> Move & Climb</span>
+          <span><strong>Drag / Q·E</strong> Look</span>
+          <span><strong>F</strong> Door & Sleep</span>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- 2. RESET PROGRESS CONFIRMATION OVERLAY -->
+  <section id="reset-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-card danger">
+      <div class="modal-icon danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <h2 id="reset-modal-title">Reset All Progress?</h2>
+      <p>
+        This will permanently delete your saved <code>localStorage</code> progress data and lock Levels 2–7 again. Level 1 will remain unlocked.
+      </p>
+      <div class="modal-actions">
+        <button id="cancel-reset-btn" class="modal-btn secondary">Cancel</button>
+        <button id="confirm-reset-btn" class="modal-btn danger">Yes, Clear Data</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. LOADING OVERLAY (Animated Spinner Icon) -->
+  <section id="loading-screen" class="loading-screen hidden">
+    <div class="loader-box">
+      <div class="spinner" aria-label="Loading"></div>
+      <h2 id="loading-title">Loading Level...</h2>
+      <p id="loading-status">Initializing 3D engine...</p>
+    </div>
+  </section>
+
+  <!-- 4. LEVEL COMPLETE OVERLAY -->
+  <section id="complete-modal" class="overlay-modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card success">
+      <span class="complete-badge">MISSION COMPLETE</span>
+      <h2 id="complete-title">Level 1 Cleared!</h2>
+      <p id="complete-subtitle">Level 2 has been unlocked.</p>
+      <div class="modal-actions">
+        <button id="next-level-btn" class="modal-btn primary">Play Next Level</button>
+        <button id="back-menu-btn" class="modal-btn secondary">Home Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 3D GAME VIEWPORT & IN-GAME HUD -->
+  <div id="game-container" class="hidden"></div>
+
+  <div id="game-ui" class="hidden">
+    <div class="crosshair" id="crosshair"></div>
+
+    <!-- Top-Left: Location + Active Mission Checklist -->
+    <nav class="hud-topleft">
+      <div class="hud-pill">
+        <span class="dot"></span>
+        <span id="location-label">Outside Gallery</span>
+      </div>
+      <div class="mission-box" id="mission-box">
+        <div class="mission-header" id="mission-title">LEVEL 1 MISSION</div>
+        <ul class="mission-list" id="mission-list"></ul>
+      </div>
+    </nav>
+
+    <!-- Top-Right: Return to Home Menu -->
+    <button id="hud-menu-btn" class="hud-menu-btn">Levels</button>
+
+    <!-- Context Action Bar (Doors & Sleep/Wake Up) -->
+    <div class="action-bar" id="action-bar">
+      <button id="primary-btn" class="action-btn primary hidden"></button>
+    </div>
+
+    <!-- Bottom-Left: PUBG-Style Virtual Joystick -->
+    <div class="joystick-zone" id="joystick-zone">
+      <div class="joystick-base">
+        <div class="joystick-knob" id="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Quick Turn Buttons -->
+    <div class="turn-buttons" id="turn-buttons">
+      <button class="turn-btn" id="turn-left" title="Turn Left (Q)">↺</button>
+      <button class="turn-btn" id="turn-right" title="Turn Right (E)">↻</button>
+    </div>
+  </div>
+
+  <!-- Modular Script Files -->
+  <script src="collision.js"></script>
+  <script src="world.js"></script>
+  <script src="player.js"></script>
+  <script src="levels.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
